@@ -102,6 +102,7 @@ make test-container ARGS="--stacks registry,jenkins,kong"  # only these stacks (
   - [ADR-0020](.docs/adr/adr-0020.md) - Private Docker registry on MagicBox for app images
   - [ADR-0021](.docs/adr/adr-0021.md) - One idempotent `make deploy` for the whole infrastructure
   - [ADR-0022](.docs/adr/adr-0022.md) - Dkron for scheduled jobs between services
+  - [ADR-0023](.docs/adr/adr-0023.md) - Single shared Git identity on GitHub; no per-agent accounts, no GitLab
 
 ## Manuals
 

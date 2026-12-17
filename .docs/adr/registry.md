@@ -29,3 +29,4 @@ Consequences, then list it here and in [CLAUDE.md](../../CLAUDE.md).
 | [ADR-0020](adr-0020.md) | Private Docker registry on MagicBox for app images | Accepted |
 | [ADR-0021](adr-0021.md) | One idempotent `make deploy` for the whole infrastructure | Accepted |
 | [ADR-0022](adr-0022.md) | Dkron for scheduled jobs between services | Accepted |
+| [ADR-0023](adr-0023.md) | Single shared Git identity on GitHub; no per-agent accounts, no self-hosted GitLab | Accepted |
