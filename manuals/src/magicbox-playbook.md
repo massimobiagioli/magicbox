@@ -110,9 +110,10 @@ Defined in `inventory/hosts.yml` (environment facts) or
 | `portainer_admin_password` | `{{ vault_portainer_admin_password }}` | Bootstrap admin password, from the vault. |
 | `vault_portainer_admin_password` | required (vault) | At least 12 characters; in `vault.yml` only. |
 | `vault_postgresql_password`, `vault_rabbitmq_password`, `vault_grafana_admin_password` | required for the matching stack (vault) | At least 12 characters each. |
+| `vault_rabbitmq_mqtt_enroll_password`, `vault_rabbitmq_mqtt_test_device_password`, `vault_rabbitmq_mqtt_smoke_password`, `vault_rabbitmq_server_password`, `vault_rabbitmq_worker_password` | required for the `rabbitmq` stack (vault) | At least 12 characters each; MQTT/AMQP test users applied at every deploy. |
 | `vault_openwebui_admin_password`, `vault_openwebui_secret_key` | required for the `ollama` stack (vault) | At least 12 characters each; Open WebUI admin password (first start only) and session signing key. |
 | `vault_jenkins_admin_password`, `vault_jenkins_github_token`, `vault_jenkins_portainer_token` | Jenkins stack (vault) | Admin password (12+ characters) required; tokens optional. |
-| `magicbox_apps` | `[]` (`inventory/group_vars/magicbox/apps.yml`) | Apps (ADR-0016, ADR-0017): `name` (Jenkins job, Portainer stack, container, URL path `/<name>`), `port` (host port on `127.0.0.1`, 18000-18999), `repo` (`https://github.com/<owner>/<repository>`). Maintained by `tools/new_app.py`. |
+| `magicbox_apps` | `[]` (`inventory/group_vars/magicbox/apps.yml`) | Apps (ADR-0016, ADR-0017): `name` (Jenkins job, Portainer stack, container, URL path `/<name>`), `port` (host port on `127.0.0.1`, 18000-18999), `repo` (`https://github.com/<owner>/<repository>`), optional `check` (path appended to `/<name>` for the gateway readiness check, e.g. `/health`). Maintained by `tools/new_app.py`. |
 | `vault_rustfs_access_key`, `vault_rustfs_secret_key` | required for the RustFS stack (vault) | At least 12 characters each; RustFS root credentials (console login, S3 keys), applied at every start. |
 | `vault_kong_ollama_api_key` | required for the Kong stack (vault) | At least 12 characters; API key for `https://magicbox.local/ollama/` (header or query parameter `apikey`). |
 | `vault_dkron_password` | required for the Kong stack (vault) | At least 12 characters; login `admin` of `https://magicbox.local/dkron/` (Kong `basic-auth`). |
@@ -176,7 +177,7 @@ already claims the name; TLS then fails the name check. Restricting to
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `firewall_ssh_port` | `22` | SSH port allowed from the LAN. |
-| `firewall_lan_tcp_ports` | `[9443, 80, 443]` | TCP ports allowed from the LAN (Portainer; Kong API gateway, host networking). |
+| `firewall_lan_tcp_ports` | `[9443, 80, 443, 8883]` | TCP ports allowed from the LAN (Portainer; Kong API gateway, host networking; RabbitMQ MQTT TLS). |
 | `firewall_lan_udp_ports` | `[5353]` | UDP ports allowed from the LAN (mDNS). |
 | `firewall_logging` | `low` | ufw logging level. |
 | `firewall_docker_user_filter` | `true` | Manage the DOCKER-USER block in `/etc/ufw/after.rules` that limits Docker-published ports to the LAN (ADR-0012). |
@@ -317,7 +318,7 @@ redeploy when they change.
 
 | Stack | Containers | Published ports | Volumes |
 |-------|------------|-----------------|---------|
-| `rabbitmq` | rabbitmq | 5672, 15672 (UI under `/rabbitmq/`) | rabbitmq_data |
+| `rabbitmq` | rabbitmq | 5672/5671/15672 on `127.0.0.1` (AMQP, AMQPS, UI `/rabbitmq/`), 8883 (MQTT TLS on the LAN) | rabbitmq_data |
 | `postgresql` | postgresql | 5432 | postgresql_data |
 | `ollama` | ollama, open-webui | 11434 (API), 8444 (Open WebUI, HTTPS) | ollama_data, open_webui_data |
 | `observability` | grafana, loki, alloy | 3000 (Grafana HTTPS, under `/grafana/`) | grafana_data, loki_data, alloy_data |
@@ -338,14 +339,21 @@ redeploy when they change.
 | `stacks_grafana_image` | `grafana/grafana:13.2.5` | Grafana image. |
 | `stacks_loki_image` | `grafana/loki:3.7.9` | Loki image. |
 | `stacks_alloy_image` | `grafana/alloy:v1.21.2` | Alloy image (Promtail replacement, ADR-0013). |
-| `stacks_rabbitmq_amqp_port` | `5672` | Host port for AMQP. |
-| `stacks_rabbitmq_management_port` | `15672` | Host port for the RabbitMQ UI/API (HTTP). |
+| `stacks_rabbitmq_amqp_port` | `5672` | Host port for AMQP (loopback only). |
+| `stacks_rabbitmq_amqps_port` | `5671` | Host port for AMQP over TLS (loopback only; host alias `magicbox` = `127.0.1.1` matches the certificate SAN). |
+| `stacks_rabbitmq_management_port` | `15672` | Host port for the RabbitMQ UI/API (HTTP, loopback only). |
+| `stacks_rabbitmq_mqtt_port` | `8883` | Host port for MQTT over TLS (MagicBox certificate, ADR-0024). |
 | `stacks_postgresql_port` | `5432` | Host port for PostgreSQL. |
 | `stacks_ollama_port` | `11434` | Host port for the Ollama API. |
 | `stacks_grafana_port` | `3000` | Host port for Grafana (HTTPS). |
 | `stacks_openwebui_port` | `8444` | Host port for Open WebUI (HTTPS, MagicBox certificate). |
 | `stacks_rabbitmq_user` | `magicbox` | RabbitMQ default user. |
 | `stacks_rabbitmq_password` | `{{ vault_rabbitmq_password }}` | RabbitMQ password (first start only). |
+| `stacks_rabbitmq_mqtt_enroll_password` | `{{ vault_rabbitmq_mqtt_enroll_password }}` | Password of MQTT user `dm-enroll` (enrollment only; test credential; applied at every deploy). |
+| `stacks_rabbitmq_mqtt_test_device_password` | `{{ vault_rabbitmq_mqtt_test_device_password }}` | Password of MQTT user `dm-test-device` (fake-device test only: UUID `up/` and `down/` topics; applied at every deploy). |
+| `stacks_rabbitmq_mqtt_smoke_password` | `{{ vault_rabbitmq_mqtt_smoke_password }}` | Password of read-only MQTT/management user `dm-smoke` (queue `dm.ingest`; applied at every deploy). |
+| `stacks_rabbitmq_server_password` | `{{ vault_rabbitmq_server_password }}` | Password of MQTT user `dm-server` (server replies on `dm.v1.enroll.*.reply` and downlinks on `dm.v1.*.down.*`; applied at every deploy). |
+| `stacks_rabbitmq_worker_password` | `{{ vault_rabbitmq_worker_password }}` | Password of AMQP/AMQPS user `dm-worker` (consume `dm.ingest`; publish retry/DLQ; applied at every deploy). |
 | `stacks_postgresql_user` | `magicbox` | PostgreSQL superuser. |
 | `stacks_postgresql_database` | `magicbox` | Database created at first start. |
 | `stacks_postgresql_password` | `{{ vault_postgresql_password }}` | PostgreSQL password (first start only). |
@@ -408,9 +416,32 @@ and for the registry `stacks_registry_address` (`magicbox.local:5000`) and
 **Prerequisites.** The host roles of the same run (Portainer, `homelab`
 environment, DOCKER-USER filter); the vault contains every stack password.
 
+**RabbitMQ MQTT (ADR-0024).** The stack enables `rabbitmq_mqtt` and
+`rabbitmq_management`/`rabbitmq_prometheus` via a comment-free
+`enabled_plugins` file (RabbitMQ rejects comments there), disables plaintext
+MQTT and serves MQTT over TLS only on port 8883 with the MagicBox certificate
+(`/opt/magicbox/stacks/rabbitmq/tls/`, UID 999). AMQPS (5671) shares the
+certificate and is published on loopback only; AMQP 5672 and management 15672
+are also loopback only. Authenticated MQTT packets may be up to 128 KiB
+(131072 bytes) so a 64 KiB RobotFile plus overhead fits. After the stack is
+up, the role declares through the management API the durable queues
+`dm.ingest`, `dm.ingest.dlq` and `dm.ingest.retry.1..3` (TTL 1000/5000/25000
+ms, dead-letter routing back to `dm.ingest`), the narrow bindings
+`dm.v1.enroll` and `dm.v1.*.up.#` on `amq.topic` to `dm.ingest` (and deletes
+the old broad `dm.v1.#` binding), and the users (vault passwords): `dm-enroll`,
+`dm-test-device`, `dm-smoke`, `dm-server` (write replies/downlinks) and
+`dm-worker` (AMQPS consume `dm.ingest`, publish retry/DLQ through the default
+exchange `amq.default`). MQTT users have general write on `amq.topic` (the
+plugin checks exchange access) plus per-topic permissions in dot form;
+subscribers (`dm-enroll`, `dm-test-device`) have configure/write/read only on
+the plugin-created queues matching `mqtt-subscription-.*` (RabbitMQ checks
+write when binding the subscription queue), while `dm-server` is publish-only. `dm-worker` is limited to `dm.ingest*` queues and `amq.default`
+for publishing. The worker declares no topology.
+
 **Verification.** All stack containers running, and healthy where a
 healthcheck exists (up to 15 minutes, to cover first image pulls).
-PostgreSQL `pg_isready`. RabbitMQ `/api/overview` with the vault credentials.
+PostgreSQL `pg_isready`. RabbitMQ `/api/overview` with the vault credentials
+and the `mqtt/ssl` listener active.
 Ollama `/api/version`. Open WebUI over HTTPS with the MagicBox CA, sign-up
 disabled, admin login, and Ollama reached through it. Grafana `/api/health`
 over HTTPS with the MagicBox CA.
@@ -526,8 +557,11 @@ when anything is not OK.
   database.
 - Edits made to these stacks in the Portainer UI are overwritten by the next
   run.
-- RabbitMQ, PostgreSQL and Ollama use plain-text protocols on the LAN; Ollama
-  has no authentication. Access is limited to the LAN by DOCKER-USER.
+- RabbitMQ AMQP/AMQPS/management are bound to loopback; MQTT is TLS-only on
+  8883 and LAN-reachable. PostgreSQL and Ollama still use plain-text protocols
+  on the LAN; Ollama has no authentication. Access is limited to the LAN by
+  DOCKER-USER. Test MQTT/AMQP users are shared test credentials: real device
+  enrollment needs per-device ACLs (Gate P).
 - Grafana, Open WebUI, Jenkins, Kong, RustFS and the registry use a copy of
   the Portainer certificate; `make deploy` renews it and refreshes the copies
   in the same run.

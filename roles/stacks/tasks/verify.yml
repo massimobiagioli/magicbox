@@ -52,8 +52,19 @@
     url_username: "{{ stacks_rabbitmq_user }}"
     url_password: "{{ stacks_rabbitmq_password }}"
     force_basic_auth: true
+  register: stacks_rabbitmq_overview
   when: "'rabbitmq' in stacks_enabled"
   no_log: true
+
+- name: Check the RabbitMQ MQTT TLS listener is active
+  ansible.builtin.assert:
+    that:
+      - >-
+        stacks_rabbitmq_overview.json.listeners
+        | map(attribute='protocol') | select('equalto', 'mqtt/ssl') | list | length == 1
+    fail_msg: "RabbitMQ MQTT TLS listener (port {{ stacks_rabbitmq_mqtt_port }}) is not active."
+    quiet: true
+  when: "'rabbitmq' in stacks_enabled"
 
 - name: Check the Ollama API
   ansible.builtin.uri:

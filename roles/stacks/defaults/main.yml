@@ -30,6 +30,10 @@ stacks_alloy_image: grafana/alloy:v1.21.2
 # Host ports published to the LAN (filtered by the DOCKER-USER chain).
 stacks_rabbitmq_amqp_port: 5672
 stacks_rabbitmq_management_port: 15672
+# AMQP over TLS (loopback) for the Device Manager server/worker.
+stacks_rabbitmq_amqps_port: 5671
+# MQTT over TLS (ADR-0024), MagicBox certificate; no plaintext MQTT listener.
+stacks_rabbitmq_mqtt_port: 8883
 stacks_postgresql_port: 5432
 stacks_ollama_port: 11434
 stacks_grafana_port: 3000
@@ -40,6 +44,12 @@ stacks_openwebui_port: 8444
 # service initialises its data volume for the first time.
 stacks_rabbitmq_user: magicbox
 stacks_rabbitmq_password: "{{ vault_rabbitmq_password | default('') }}"
+# MQTT test users (ADR-0024), applied at every deploy through the management API.
+stacks_rabbitmq_mqtt_enroll_password: "{{ vault_rabbitmq_mqtt_enroll_password | default('') }}"
+stacks_rabbitmq_mqtt_test_device_password: "{{ vault_rabbitmq_mqtt_test_device_password | default('') }}"
+stacks_rabbitmq_mqtt_smoke_password: "{{ vault_rabbitmq_mqtt_smoke_password | default('') }}"
+stacks_rabbitmq_server_password: "{{ vault_rabbitmq_server_password | default('') }}"
+stacks_rabbitmq_worker_password: "{{ vault_rabbitmq_worker_password | default('') }}"
 stacks_postgresql_user: magicbox
 stacks_postgresql_database: magicbox
 stacks_postgresql_password: "{{ vault_postgresql_password | default('') }}"

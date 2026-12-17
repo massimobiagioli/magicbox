@@ -15,11 +15,19 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
     ports:
-      - "{{ stacks_rabbitmq_amqp_port }}:5672"
-      - "{{ stacks_rabbitmq_management_port }}:15672"
+      # AMQP, AMQPS and management stay on loopback (F-03); only MQTT/TLS is
+      # exposed to the LAN for devices.
+      - "127.0.0.1:{{ stacks_rabbitmq_amqp_port }}:5672"
+      - "127.0.0.1:{{ stacks_rabbitmq_management_port }}:15672"
+      # AMQPS is loopback; the host alias `magicbox` resolves to 127.0.1.1
+      # locally and matches the certificate SAN (DNS:magicbox).
+      - "127.0.1.1:{{ stacks_rabbitmq_amqps_port }}:5671"
+      - "{{ stacks_rabbitmq_mqtt_port }}:8883"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
       - {{ stacks_base_dir }}/rabbitmq/magicbox.conf:/etc/rabbitmq/conf.d/20-magicbox.conf:ro
+      - {{ stacks_base_dir }}/rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+      - {{ stacks_base_dir }}/rabbitmq/tls:/etc/rabbitmq/tls:ro
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 30s

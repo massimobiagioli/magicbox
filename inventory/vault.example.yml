@@ -13,6 +13,17 @@ vault_become_password: ""
 # Stacks (make deploy); each password at least 12 characters.
 vault_postgresql_password: ""
 vault_rabbitmq_password: ""
+# RabbitMQ MQTT test users (ADR-0024; at least 12 characters each; applied at
+# every deploy): shared enrollment credential, test device credential and the
+# read-only smoke-test credential (management API, read on dm.ingest only).
+vault_rabbitmq_mqtt_enroll_password: ""
+vault_rabbitmq_mqtt_test_device_password: ""
+vault_rabbitmq_mqtt_smoke_password: ""
+# Device Manager server (MQTT publisher for replies/downlinks) and worker
+# (AMQP/TLS consumer of dm.ingest, publisher to retry/DLQ), applied at every
+# deploy; at least 12 characters each.
+vault_rabbitmq_server_password: ""
+vault_rabbitmq_worker_password: ""
 vault_grafana_admin_password: ""
 # Open WebUI (ollama stack): admin password (first start only) and the key
 # that signs sessions (e.g. `openssl rand -hex 32`).

@@ -26,9 +26,69 @@ stacks_env:
   # Dkron has no secrets; its login lives in Kong (kong.yaml).
   dkron: {}
 
+# MQTT test users (ADR-0024). Device users only publish on their own up/ tree
+# and subscribe to their own down/ tree; dm-smoke can read dm.ingest through
+# the management API for the smoke test. Topic permissions use the dot form of
+# the MQTT topics (dm/v1/... -> dm.v1....) on the amq.topic exchange.
+stacks_rabbitmq_mqtt_users:
+  # MQTT users need vhost write/read on amq.topic (the plugin checks exchange
+  # access) plus topic permissions for the actual topic ACL. Subscribers also
+  # need configure/write/read on the plugin-created queue
+  # mqtt-subscription-<client>qos1 (RabbitMQ checks write when binding the
+  # subscription queue); access is limited to that queue name so they still
+  # cannot declare or use other queues/exchanges over AMQP. dm-server only
+  # publishes.
+  # Test only: shared enrollment credential. Per-device ACLs are Gate P work.
+  - name: dm-enroll
+    password: "{{ stacks_rabbitmq_mqtt_enroll_password }}"
+    tags: ""
+    configure: '^mqtt-subscription-.*$'
+    write: '^(amq\.topic|mqtt-subscription-.*)$'
+    read: '^(amq\.topic|mqtt-subscription-.*)$'
+    write_topic: '^dm\.v1\.enroll$'
+    read_topic: '^dm\.v1\.enroll\..*\.reply$'
+  # Test only: fake-device credential for UUID up/ and down/ topics.
+  - name: dm-test-device
+    password: "{{ stacks_rabbitmq_mqtt_test_device_password }}"
+    tags: ""
+    configure: '^mqtt-subscription-.*$'
+    write: '^(amq\.topic|mqtt-subscription-.*)$'
+    read: '^(amq\.topic|mqtt-subscription-.*)$'
+    write_topic: '^dm\.v1\..*\.up\..*$'
+    read_topic: '^dm\.v1\..*\.down\..*$'
+  - name: dm-smoke
+    password: "{{ stacks_rabbitmq_mqtt_smoke_password }}"
+    tags: "monitoring"
+    configure: "^$"
+    write: "^$"
+    read: '^dm\.ingest$'
+  # Device Manager server: publishes enrollment replies and downlink messages.
+  - name: dm-server
+    password: "{{ stacks_rabbitmq_server_password }}"
+    tags: ""
+    configure: "^$"
+    write: '^amq\.topic$'
+    read: '^amq\.topic$'
+    write_topic: '^(dm\.v1\.enroll\..*\.reply|dm\.v1\..*\.down\..*)$'
+    read_topic: "^$"
+  # Device Manager worker (AMQP/TLS): consumes dm.ingest and publishes retries/DLQ
+  # through the default exchange (reported as amq.default by RabbitMQ ACLs).
+  - name: dm-worker
+    password: "{{ stacks_rabbitmq_worker_password }}"
+    tags: ""
+    configure: '^dm\.ingest(\.dlq|\.retry\.[1-3])?$'
+    write: '^(dm\.ingest(\.dlq|\.retry\.[1-3])?|amq\.default)$'
+    read: '^dm\.ingest(\.dlq|\.retry\.[1-3])?$'
+
 # Passwords each stack needs (checked before deployment).
 stacks_required_secrets:
-  rabbitmq: [stacks_rabbitmq_password]
+  rabbitmq:
+    - stacks_rabbitmq_password
+    - stacks_rabbitmq_mqtt_enroll_password
+    - stacks_rabbitmq_mqtt_test_device_password
+    - stacks_rabbitmq_mqtt_smoke_password
+    - stacks_rabbitmq_server_password
+    - stacks_rabbitmq_worker_password
   postgresql: [stacks_postgresql_password]
   ollama: [stacks_openwebui_secret_key, stacks_openwebui_admin_password]
   observability: [stacks_grafana_admin_password]
@@ -155,7 +215,7 @@ stacks_kong_app_routes: >-
   {%- for app in magicbox_apps | default([]) -%}
   {%- set _ = routes.append({'name': 'app-' ~ app.name, 'path': '/' ~ app.name,
         'url': 'http://127.0.0.1:' ~ app.port, 'strip': true, 'preserve_host': false,
-        'check': '/' ~ app.name, 'container': app.name}) -%}
+        'check': '/' ~ app.name ~ (app.check | default('')), 'container': app.name}) -%}
   {%- endfor -%}
   {{ routes }}
 stacks_kong_all_routes: "{{ stacks_kong_routes + stacks_kong_app_routes }}"
@@ -179,7 +239,9 @@ stacks_kong_port_redirects:
 
 # Host ports an app must not use (services, gateway, Kong admin/status).
 stacks_reserved_ports: >-
-  {{ [stacks_rabbitmq_amqp_port, stacks_rabbitmq_management_port, stacks_postgresql_port,
+  {{ [stacks_rabbitmq_amqp_port, stacks_rabbitmq_management_port, stacks_rabbitmq_amqps_port,
+      stacks_rabbitmq_mqtt_port,
+      stacks_postgresql_port,
       stacks_ollama_port, stacks_openwebui_port, stacks_grafana_port, stacks_jenkins_port,
       stacks_kong_http_port, stacks_kong_https_port, stacks_rustfs_api_port, stacks_rustfs_console_port,
       stacks_registry_port, stacks_registry_ui_port,

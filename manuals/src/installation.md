@@ -131,7 +131,9 @@ controller$ make vault-edit          # creates the encrypted vault on first use
       `vault_postgresql_password`, `vault_rabbitmq_password`,
       `vault_grafana_admin_password`, `vault_openwebui_admin_password`,
       `vault_jenkins_admin_password`, `vault_registry_password`,
-      `vault_dkron_password`;
+      `vault_dkron_password`, `vault_rabbitmq_mqtt_enroll_password`,
+      `vault_rabbitmq_mqtt_test_device_password`,
+      `vault_rabbitmq_mqtt_smoke_password`;
       `vault_openwebui_secret_key` (`openssl rand -hex 32`),
       `vault_kong_ollama_api_key` (`openssl rand -hex 24`),
       `vault_rustfs_access_key` (`openssl rand -hex 12`),
@@ -350,6 +352,7 @@ Services (from the LAN):
 | Grafana | `https://magicbox.local:3000/grafana/` | `https://magicbox.local/grafana/` | `admin` / `vault_grafana_admin_password` |
 | RabbitMQ UI | `http://magicbox.local:15672/rabbitmq/` | `https://magicbox.local/rabbitmq/` | `magicbox` / `vault_rabbitmq_password` |
 | RabbitMQ AMQP | `amqp://magicbox.local:5672` | - | same as UI |
+| RabbitMQ MQTT (TLS) | `mqtts://magicbox.local:8883` | - | `dm-enroll` / `dm-test-device` / `dm-smoke` (`vault_rabbitmq_mqtt_*_password`) |
 | RustFS console | `https://magicbox.local:9101/rustfs/console/` | `https://magicbox.local/rustfs` (redirect) | `vault_rustfs_access_key` / `vault_rustfs_secret_key` |
 | RustFS S3 API | `https://magicbox.local:9100` (path-style, `us-east-1`) | - | same keys as the console |
 | PostgreSQL | `magicbox.local:5432`, database `magicbox` | - | `magicbox` / `vault_postgresql_password` |

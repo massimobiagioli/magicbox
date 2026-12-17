@@ -1,0 +1,168 @@
+---
+# RabbitMQ MQTT/AMQPS topology and test users (ADR-0024). Declarative
+# management API calls are idempotent; they run after the RabbitMQ stack is
+# deployed. Bindings live here, not in the worker (least privilege).
+- name: Wait for the RabbitMQ management API
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ stacks_rabbitmq_management_port }}/rabbitmq/api/overview"
+    url_username: "{{ stacks_rabbitmq_user }}"
+    url_password: "{{ stacks_rabbitmq_password }}"
+    force_basic_auth: true
+  register: stacks_rabbitmq_mqtt_api
+  retries: 30
+  delay: 5
+  until: stacks_rabbitmq_mqtt_api.status == 200
+  no_log: true
+
+- name: Declare the durable dm.ingest queue
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ stacks_rabbitmq_management_port }}/rabbitmq/api/queues/%2F/dm.ingest"
+    method: PUT
+    url_username: "{{ stacks_rabbitmq_user }}"
+    url_password: "{{ stacks_rabbitmq_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      durable: true
+      auto_delete: false
+      arguments: {}
+    status_code: [200, 201, 204]
+  changed_when: false
+  no_log: true
+
+- name: Declare the durable dm.ingest.dlq dead-letter queue
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ stacks_rabbitmq_management_port }}/rabbitmq/api/queues/%2F/dm.ingest.dlq"
+    method: PUT
+    url_username: "{{ stacks_rabbitmq_user }}"
+    url_password: "{{ stacks_rabbitmq_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      durable: true
+      auto_delete: false
+      arguments: {}
+    status_code: [200, 201, 204]
+  changed_when: false
+  no_log: true
+
+- name: Declare the durable retry queues (TTL back to dm.ingest)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ stacks_rabbitmq_management_port }}/rabbitmq/api/queues/%2F/dm.ingest.retry.{{ item }}"
+    method: PUT
+    url_username: "{{ stacks_rabbitmq_user }}"
+    url_password: "{{ stacks_rabbitmq_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      durable: true
+      auto_delete: false
+      arguments:
+        x-message-ttl: "{{ {1: 1000, 2: 5000, 3: 25000}[item | int] }}"
+        x-dead-letter-exchange: ""
+        x-dead-letter-routing-key: "dm.ingest"
+    status_code: [200, 201, 204]
+  loop: [1, 2, 3]
+  changed_when: false
+  no_log: true
+
+- name: Read the current dm.ingest bindings
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ stacks_rabbitmq_management_port }}/rabbitmq/api/bindings/%2F/e/amq.topic/q/dm.ingest"
+    url_username: "{{ stacks_rabbitmq_user }}"
+    url_password: "{{ stacks_rabbitmq_password }}"
+    force_basic_auth: true
+  register: stacks_rabbitmq_ingest_bindings
+  changed_when: false
+  no_log: true
+
+- name: Remove the old broad dm.v1.# ingest binding if present
+  vars:
+    stacks_rabbitmq_api_url: "http://127.0.0.1:{{ stacks_rabbitmq_management_port }}/rabbitmq/api"
+  ansible.builtin.uri:
+    url: "{{ stacks_rabbitmq_api_url }}/bindings/%2F/e/{{ item.source }}/q/{{ item.destination }}/{{ item.properties_key }}"
+    method: DELETE
+    url_username: "{{ stacks_rabbitmq_user }}"
+    url_password: "{{ stacks_rabbitmq_password }}"
+    force_basic_auth: true
+    status_code: [200, 204]
+  loop: "{{ stacks_rabbitmq_ingest_bindings.json | selectattr('routing_key', 'equalto', 'dm.v1.#') | list }}"
+  loop_control:
+    label: "{{ item.routing_key }}"
+  changed_when: false
+  no_log: true
+
+- name: Bind the narrow MQTT ingress topics to dm.ingest
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ stacks_rabbitmq_management_port }}/rabbitmq/api/bindings/%2F/e/amq.topic/q/dm.ingest"
+    method: POST
+    url_username: "{{ stacks_rabbitmq_user }}"
+    url_password: "{{ stacks_rabbitmq_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      routing_key: "{{ item }}"
+      arguments: {}
+    status_code: [200, 201, 204]
+  loop:
+    - "dm.v1.enroll"
+    - "dm.v1.*.up.#"
+  changed_when: false
+  no_log: true
+
+- name: Ensure the RabbitMQ MQTT/AMQP test users exist
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ stacks_rabbitmq_management_port }}/rabbitmq/api/users/{{ item.name }}"
+    method: PUT
+    url_username: "{{ stacks_rabbitmq_user }}"
+    url_password: "{{ stacks_rabbitmq_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      password: "{{ item.password }}"
+      tags: "{{ item.tags }}"
+    status_code: [200, 201, 204]
+  loop: "{{ stacks_rabbitmq_mqtt_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+  no_log: true
+
+- name: Set RabbitMQ user permissions (least privilege)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ stacks_rabbitmq_management_port }}/rabbitmq/api/permissions/%2F/{{ item.name }}"
+    method: PUT
+    url_username: "{{ stacks_rabbitmq_user }}"
+    url_password: "{{ stacks_rabbitmq_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      configure: "{{ item.configure }}"
+      write: "{{ item.write }}"
+      read: "{{ item.read }}"
+    status_code: [200, 201, 204]
+  loop: "{{ stacks_rabbitmq_mqtt_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+  no_log: true
+
+- name: Set RabbitMQ topic permissions for the MQTT users
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ stacks_rabbitmq_management_port }}/rabbitmq/api/topic-permissions/%2F/{{ item.name }}"
+    method: PUT
+    url_username: "{{ stacks_rabbitmq_user }}"
+    url_password: "{{ stacks_rabbitmq_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      exchange: amq.topic
+      write: "{{ item.write_topic }}"
+      read: "{{ item.read_topic }}"
+    status_code: [200, 201, 204]
+  loop: "{{ stacks_rabbitmq_mqtt_users }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.write_topic is defined
+  changed_when: false
+  no_log: true

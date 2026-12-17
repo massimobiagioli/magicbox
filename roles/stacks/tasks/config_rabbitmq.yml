@@ -7,6 +7,15 @@
     group: root
     mode: "0755"
 
+- name: Create the RabbitMQ TLS directory
+  ansible.builtin.file:
+    path: "{{ stacks_base_dir }}/rabbitmq/tls"
+    state: directory
+    # RabbitMQ runs as UID 999 in the container and must read the TLS key.
+    owner: "999"
+    group: "999"
+    mode: "0700"
+
 - name: Write the RabbitMQ configuration file
   ansible.builtin.template:
     src: rabbitmq/magicbox.conf.j2
@@ -16,6 +25,32 @@
     mode: "0644"
   register: stacks_rabbitmq_config
 
-- name: Derive a configuration revision that redeploys RabbitMQ when the file changes
+- name: Write the RabbitMQ enabled plugins file
+  ansible.builtin.template:
+    src: rabbitmq/enabled_plugins.j2
+    dest: "{{ stacks_base_dir }}/rabbitmq/enabled_plugins"
+    owner: root
+    group: root
+    mode: "0644"
+  register: stacks_rabbitmq_plugins
+
+- name: Give RabbitMQ a copy of the MagicBox TLS certificate, key and CA
+  ansible.builtin.copy:
+    src: "{{ magicbox_portainer_ca_cert | dirname }}/{{ item.src }}"
+    dest: "{{ stacks_base_dir }}/rabbitmq/tls/{{ item.dest }}"
+    remote_src: true
+    owner: "999"
+    group: "999"
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: portainer.crt, dest: rabbitmq-mqtt.crt, mode: "0444" }
+    - { src: portainer.key, dest: rabbitmq-mqtt.key, mode: "0400" }
+    - { src: ca.crt, dest: magicbox-ca.crt, mode: "0444" }
+  register: stacks_rabbitmq_tls
+  no_log: true
+
+- name: Derive a configuration revision that redeploys RabbitMQ when files change
   ansible.builtin.set_fact:
-    stacks_config_revision: "{{ stacks_rabbitmq_config.checksum | hash('sha256') | truncate(16, true, '') }}"
+    stacks_config_revision: >-
+      {{ (([stacks_rabbitmq_config, stacks_rabbitmq_plugins] + stacks_rabbitmq_tls.results)
+          | map(attribute='checksum') | join(',')) | hash('sha256') | truncate(16, true, '') }}

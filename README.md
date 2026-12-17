@@ -36,6 +36,7 @@ Apps come from the apps registry `inventory/group_vars/magicbox/apps.yml`
 | Docker registry | `https://magicbox.local/registry/` (UI) | `https://magicbox.local:5000/v2/` (`docker login magicbox.local:5000`) | `magicbox` / `vault_registry_password` |
 | Dkron (scheduler) | `https://magicbox.local/dkron/` (UI), `/dkron/v1/` (API) | - (loopback only) | `admin` / `vault_dkron_password` |
 | RabbitMQ AMQP | - | `amqp://magicbox.local:5672` | as RabbitMQ UI |
+| RabbitMQ MQTT (TLS) | - | `mqtts://magicbox.local:8883` | `dm-enroll` / `dm-test-device` / `dm-smoke` (`vault_rabbitmq_mqtt_*_password`) |
 | PostgreSQL | - | `magicbox.local:5432`, database `magicbox` | `magicbox` / `vault_postgresql_password` |
 
 `https://magicbox.local/` redirects to Portainer. Example:

@@ -2,3 +2,24 @@
 # Serve the management UI and HTTP API under /rabbitmq/, both on its own port
 # and through the API gateway (ADR-0015).
 management.path_prefix = /rabbitmq
+
+# MQTT entry point for Device Manager (ADR-0024): MQTT over TLS only, no
+# plaintext listener. Topic names map to amq.topic routing keys with dots
+# (dm/v1/... -> dm.v1....). 128 KiB authenticated packets leave room for a
+# 64 KiB RobotFile plus JSON/MQTT overhead.
+mqtt.listeners.tcp = none
+mqtt.listeners.ssl.1 = 0.0.0.0:{{ stacks_rabbitmq_mqtt_port }}
+mqtt.allow_anonymous = false
+mqtt.vhost = /
+mqtt.exchange = amq.topic
+mqtt.max_packet_size_authenticated = 131072
+mqtt.max_packet_size_unauthenticated = 16384
+
+# AMQP over TLS for the server/worker (loopback only), and TLS for MQTT
+# (8883, LAN). Both listeners reuse the MagicBox certificate and CA.
+listeners.ssl.1 = 0.0.0.0:{{ stacks_rabbitmq_amqps_port }}
+ssl_options.cacertfile = /etc/rabbitmq/tls/magicbox-ca.crt
+ssl_options.certfile = /etc/rabbitmq/tls/rabbitmq-mqtt.crt
+ssl_options.keyfile = /etc/rabbitmq/tls/rabbitmq-mqtt.key
+ssl_options.verify = verify_none
+ssl_options.fail_if_no_peer_cert = false
