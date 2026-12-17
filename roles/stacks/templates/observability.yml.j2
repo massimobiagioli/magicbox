@@ -53,18 +53,29 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      # Device Manager read-only PostgreSQL datasource (ADR-0004).
+      DM_DB_HOST: ${DM_DB_HOST}
+      DM_DB_PORT: ${DM_DB_PORT}
+      DM_DB_NAME: ${DM_DB_NAME}
+      DM_DB_READER_USER: ${DM_DB_READER_USER}
+      DM_DB_READER_PASSWORD: ${DM_DB_READER_PASSWORD}
     ports:
       - "{{ stacks_grafana_port }}:3000"
     volumes:
       - {{ stacks_base_dir }}/observability/grafana-datasources:/etc/grafana/provisioning/datasources:ro
+      - {{ stacks_base_dir }}/observability/grafana-dashboards-provider:/etc/grafana/provisioning/dashboards:ro
+      - {{ stacks_base_dir }}/observability/grafana-dashboards:/var/lib/grafana/dashboards/device-manager:ro
       - {{ stacks_base_dir }}/observability/grafana-tls:/etc/grafana/tls:ro
       - grafana_data:/var/lib/grafana
-    networks: [observability]
+    networks: [observability, postgresql]
     depends_on: [loki]
 
 networks:
   observability:
     name: observability
+  postgresql:
+    external: true
+    name: postgresql_default
 
 volumes:
   loki_data:

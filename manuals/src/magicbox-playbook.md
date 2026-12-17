@@ -111,6 +111,7 @@ Defined in `inventory/hosts.yml` (environment facts) or
 | `vault_portainer_admin_password` | required (vault) | At least 12 characters; in `vault.yml` only. |
 | `vault_postgresql_password`, `vault_rabbitmq_password`, `vault_grafana_admin_password` | required for the matching stack (vault) | At least 12 characters each. |
 | `vault_rabbitmq_mqtt_enroll_password`, `vault_rabbitmq_mqtt_test_device_password`, `vault_rabbitmq_mqtt_smoke_password`, `vault_rabbitmq_server_password`, `vault_rabbitmq_worker_password` | required for the `rabbitmq` stack (vault) | At least 12 characters each; MQTT/AMQP test users applied at every deploy. |
+| `vault_device_manager_grafana_reader_password`, `vault_device_manager_api_password` | Device Manager prerequisites (vault) | At least 12 characters each: Grafana read-only PostgreSQL reader password and app HTTP Basic operator password (set in Portainer environment, never in git). |
 | `vault_openwebui_admin_password`, `vault_openwebui_secret_key` | required for the `ollama` stack (vault) | At least 12 characters each; Open WebUI admin password (first start only) and session signing key. |
 | `vault_jenkins_admin_password`, `vault_jenkins_github_token`, `vault_jenkins_portainer_token` | Jenkins stack (vault) | Admin password (12+ characters) required; tokens optional. |
 | `magicbox_apps` | `[]` (`inventory/group_vars/magicbox/apps.yml`) | Apps (ADR-0016, ADR-0017): `name` (Jenkins job, Portainer stack, container, URL path `/<name>`), `port` (host port on `127.0.0.1`, 18000-18999), `repo` (`https://github.com/<owner>/<repository>`), optional `check` (path appended to `/<name>` for the gateway readiness check, e.g. `/health`). Maintained by `tools/new_app.py`. |
@@ -358,6 +359,11 @@ redeploy when they change.
 | `stacks_postgresql_database` | `magicbox` | Database created at first start. |
 | `stacks_postgresql_password` | `{{ vault_postgresql_password }}` | PostgreSQL password (first start only). |
 | `stacks_grafana_admin_password` | `{{ vault_grafana_admin_password }}` | Grafana `admin` password (first start only). |
+| `stacks_grafana_dm_db_host` | `postgresql` | PostgreSQL host for the Grafana read-only Device Manager datasource (ADR-0004). |
+| `stacks_grafana_dm_db_port` | `5432` | PostgreSQL port for the Grafana Device Manager datasource. |
+| `stacks_grafana_dm_db_name` | `device_manager` | Database name for the Grafana Device Manager datasource. |
+| `stacks_grafana_dm_db_reader_user` | `dm_grafana_ro` | Read-only PostgreSQL role used by Grafana (SELECT grants only). |
+| `stacks_grafana_dm_db_reader_password` | `{{ vault_device_manager_grafana_reader_password }}` | Password of the Grafana read-only PostgreSQL role (from the vault). |
 | `stacks_openwebui_admin_email` | `admin@magicbox.local` | Open WebUI admin login name. |
 | `stacks_openwebui_admin_password` | `{{ vault_openwebui_admin_password }}` | Open WebUI admin password (first start only; sign-up then disabled). |
 | `stacks_openwebui_secret_key` | `{{ vault_openwebui_secret_key }}` | Signs Open WebUI sessions; changing it logs everyone out. |

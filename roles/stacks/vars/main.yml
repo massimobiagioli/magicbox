@@ -14,6 +14,11 @@ stacks_env:
     WEBUI_ADMIN_PASSWORD: "{{ stacks_openwebui_admin_password }}"
   observability:
     GF_SECURITY_ADMIN_PASSWORD: "{{ stacks_grafana_admin_password }}"
+    DM_DB_HOST: "{{ stacks_grafana_dm_db_host }}"
+    DM_DB_PORT: "{{ stacks_grafana_dm_db_port }}"
+    DM_DB_NAME: "{{ stacks_grafana_dm_db_name }}"
+    DM_DB_READER_USER: "{{ stacks_grafana_dm_db_reader_user }}"
+    DM_DB_READER_PASSWORD: "{{ stacks_grafana_dm_db_reader_password }}"
   # Jenkins reads its secrets from files (config_jenkins.yml), not from env.
   jenkins: {}
   # Kong reads its declarative configuration (with the API key) from a file.
@@ -92,7 +97,7 @@ stacks_required_secrets:
     - stacks_rabbitmq_worker_password
   postgresql: [stacks_postgresql_password]
   ollama: [stacks_openwebui_secret_key, stacks_openwebui_admin_password]
-  observability: [stacks_grafana_admin_password]
+  observability: [stacks_grafana_admin_password, stacks_grafana_dm_db_reader_password]
   jenkins: [stacks_jenkins_admin_password]
   kong: [stacks_kong_ollama_api_key, stacks_dkron_password]
   rustfs: [stacks_rustfs_access_key, stacks_rustfs_secret_key]

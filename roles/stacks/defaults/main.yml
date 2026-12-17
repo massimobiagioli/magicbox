@@ -54,6 +54,14 @@ stacks_postgresql_user: magicbox
 stacks_postgresql_database: magicbox
 stacks_postgresql_password: "{{ vault_postgresql_password | default('') }}"
 stacks_grafana_admin_password: "{{ vault_grafana_admin_password | default('') }}"
+# Grafana read-only PostgreSQL datasource for the Device Manager dashboards
+# (ADR-0004). The reader role has SELECT-only grants; its password comes from
+# the vault. Grafana reaches PostgreSQL over the shared postgresql network.
+stacks_grafana_dm_db_host: postgresql
+stacks_grafana_dm_db_port: "5432"
+stacks_grafana_dm_db_name: device_manager
+stacks_grafana_dm_db_reader_user: dm_grafana_ro
+stacks_grafana_dm_db_reader_password: "{{ vault_device_manager_grafana_reader_password | default('') }}"
 # Open WebUI admin, created on first start only (empty database); sign-up is
 # then disabled. The e-mail is only the login name.
 stacks_openwebui_admin_email: admin@magicbox.local
