@@ -29,6 +29,11 @@ vault_grafana_admin_password: ""
 # Grafana read-only PostgreSQL reader for the Device Manager dashboards (ADR-0004);
 # at least 12 characters, e.g. `openssl rand -hex 24`.
 vault_device_manager_grafana_reader_password: ""
+# Device Manager Playbook snapshots in RustFS/S3 (test-lab; restricted to
+# bucket device-manager-playbooks prefix device-manager/playbooks; injected
+# into the Portainer stack environment, not consumed by Ansible stacks).
+vault_device_manager_playbook_s3_access_key: ""
+vault_device_manager_playbook_s3_secret_key: ""
 # Device Manager app HTTP Basic operator password (Portainer environment / app);
 # at least 12 characters. Never committed to the app repository.
 vault_device_manager_api_password: ""
