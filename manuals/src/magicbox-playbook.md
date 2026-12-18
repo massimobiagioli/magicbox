@@ -354,7 +354,7 @@ redeploy when they change.
 | `stacks_rabbitmq_mqtt_test_device_password` | `{{ vault_rabbitmq_mqtt_test_device_password }}` | Password of MQTT user `dm-test-device` (fake-device test only: UUID `up/` and `down/` topics; applied at every deploy). |
 | `stacks_rabbitmq_mqtt_smoke_password` | `{{ vault_rabbitmq_mqtt_smoke_password }}` | Password of read-only MQTT/management user `dm-smoke` (queue `dm.ingest`; applied at every deploy). |
 | `stacks_rabbitmq_server_password` | `{{ vault_rabbitmq_server_password }}` | Password of MQTT user `dm-server` (server replies on `dm.v1.enroll.*.reply` and downlinks on `dm.v1.*.down.*`; applied at every deploy). |
-| `stacks_rabbitmq_worker_password` | `{{ vault_rabbitmq_worker_password }}` | Password of AMQP/AMQPS user `dm-worker` (consume `dm.ingest` and `dm.commands`; publish retry/DLQ/command ids; applied at every deploy). |
+| `stacks_rabbitmq_worker_password` | `{{ vault_rabbitmq_worker_password }}` | Password of AMQP/AMQPS user `dm-worker` (consume `dm.ingest`, `dm.commands` and `dm.celery`; publish retry/DLQ/command ids and Celery tasks; applied at every deploy). |
 | `stacks_postgresql_user` | `magicbox` | PostgreSQL superuser. |
 | `stacks_postgresql_database` | `magicbox` | Database created at first start. |
 | `stacks_postgresql_password` | `{{ vault_postgresql_password }}` | PostgreSQL password (first start only). |
@@ -431,18 +431,23 @@ certificate and is published on loopback only; AMQP 5672 and management 15672
 are also loopback only. Authenticated MQTT packets may be up to 128 KiB
 (131072 bytes) so a 64 KiB RobotFile plus overhead fits. After the stack is
 up, the role declares through the management API the durable queues
-`dm.ingest`, `dm.commands`, `dm.ingest.dlq` and `dm.ingest.retry.1..3` (TTL 1000/5000/25000
-ms, dead-letter routing back to `dm.ingest`), the narrow bindings
-`dm.v1.enroll` and `dm.v1.*.up.#` on `amq.topic` to `dm.ingest` (and deletes
-the old broad `dm.v1.#` binding), and the users (vault passwords): `dm-enroll`,
-`dm-test-device`, `dm-smoke`, `dm-server` (write replies/downlinks) and
-`dm-worker` (AMQPS consume `dm.ingest` and `dm.commands`, publish retry/DLQ and
-command ids through the default exchange `amq.default`). MQTT users have general write on `amq.topic` (the
-plugin checks exchange access) plus per-topic permissions in dot form;
-subscribers (`dm-enroll`, `dm-test-device`) have configure/write/read only on
-the plugin-created queues matching `mqtt-subscription-.*` (RabbitMQ checks
-write when binding the subscription queue), while `dm-server` is publish-only. `dm-worker` is limited to `dm.ingest*` and `dm.commands` queues plus
-`amq.default` for publishing. The worker declares no topology.
+`dm.ingest`, `dm.commands`, `dm.celery`, `dm.ingest.dlq` and
+`dm.ingest.retry.1..3` (TTL 1000/5000/25000 ms, dead-letter routing back to
+`dm.ingest`), the direct durable exchange `dm.celery` bound to queue
+`dm.celery`, the narrow bindings `dm.v1.enroll` and `dm.v1.*.up.#` on
+`amq.topic` to `dm.ingest` (and deletes the old broad `dm.v1.#` binding), and
+the users (vault passwords): `dm-enroll`, `dm-test-device`, `dm-smoke`,
+`dm-server` (write replies/downlinks) and `dm-worker` (AMQPS consume
+`dm.ingest`, `dm.commands` and `dm.celery`; publish retry/DLQ/command ids and
+Celery tasks through the default exchange `amq.default`). MQTT users have
+general write on `amq.topic` (the plugin checks exchange access) plus
+per-topic permissions in dot form; subscribers (`dm-enroll`,
+`dm-test-device`) have configure/write/read only on the plugin-created queues
+matching `mqtt-subscription-.*` (RabbitMQ checks write when binding the
+subscription queue), while `dm-server` is publish-only. `dm-worker` is limited
+to `dm.ingest*`, `dm.commands` and `dm.celery` plus `amq.default` for
+publishing. The Device Manager services declare no topology
+(ADR-0025).
 
 **Grafana Device Manager BI (namespace `device-manager`).** The observability
 role provisions the read-only PostgreSQL datasource `device-manager-postgres`

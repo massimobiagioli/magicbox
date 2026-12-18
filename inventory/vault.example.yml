@@ -20,8 +20,9 @@ vault_rabbitmq_mqtt_enroll_password: ""
 vault_rabbitmq_mqtt_test_device_password: ""
 vault_rabbitmq_mqtt_smoke_password: ""
 # Device Manager server (MQTT publisher for replies/downlinks) and worker
-# (AMQP/TLS consumer of dm.ingest, publisher to retry/DLQ), applied at every
-# deploy; at least 12 characters each.
+# stack (AMQP/TLS bridge/Celery consumer on dm.ingest, dm.commands and
+# dm.celery; publisher to retry/DLQ), applied at every deploy; at least 12
+# characters each.
 vault_rabbitmq_server_password: ""
 vault_rabbitmq_worker_password: ""
 vault_grafana_admin_password: ""

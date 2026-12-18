@@ -76,15 +76,15 @@ stacks_rabbitmq_mqtt_users:
     read: '^amq\.topic$'
     write_topic: '^(dm\.v1\.enroll\..*\.reply|dm\.v1\..*\.down\..*)$'
     read_topic: "^$"
-  # Device Manager worker (AMQP/TLS): consumes dm.ingest and dm.commands;
-  # publishes retries/DLQ and command ids through the default exchange
-  # (reported as amq.default by RabbitMQ ACLs).
+  # Device Manager worker stack (AMQP/TLS): the ingest bridge consumes
+  # dm.ingest/dm.commands, Celery worker/beat use dm.celery, and retries/DLQ
+  # publish through the default exchange (reported as amq.default by ACLs).
   - name: dm-worker
     password: "{{ stacks_rabbitmq_worker_password }}"
     tags: ""
-    configure: '^(dm\.ingest(\.dlq|\.retry\.[1-3])?|dm\.commands)$'
-    write: '^(dm\.ingest(\.dlq|\.retry\.[1-3])?|dm\.commands|amq\.default)$'
-    read: '^(dm\.ingest(\.dlq|\.retry\.[1-3])?|dm\.commands)$'
+    configure: '^(dm\.ingest(\.dlq|\.retry\.[1-3])?|dm\.commands|dm\.celery)$'
+    write: '^(dm\.ingest(\.dlq|\.retry\.[1-3])?|dm\.commands|dm\.celery|amq\.default)$'
+    read: '^(dm\.ingest(\.dlq|\.retry\.[1-3])?|dm\.commands|dm\.celery)$'
 
 # Passwords each stack needs (checked before deployment).
 stacks_required_secrets:

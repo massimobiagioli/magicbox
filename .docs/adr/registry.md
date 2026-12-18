@@ -31,3 +31,4 @@ Consequences, then list it here and in [CLAUDE.md](../../CLAUDE.md).
 | [ADR-0022](adr-0022.md) | Dkron for scheduled jobs between services | Accepted |
 | [ADR-0023](adr-0023.md) | Single shared Git identity on GitHub; no per-agent accounts, no self-hosted GitLab | Accepted |
 | [ADR-0024](adr-0024.md) | RabbitMQ MQTT plugin as the Device Manager MQTT entry point | Accepted |
+| [ADR-0025](adr-0025.md) | Durable Celery task queue `dm.celery` in RabbitMQ | Accepted |

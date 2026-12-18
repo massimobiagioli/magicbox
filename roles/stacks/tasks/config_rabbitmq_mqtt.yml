@@ -46,6 +46,54 @@
   changed_when: false
   no_log: true
 
+- name: Declare the durable dm.celery Celery task queue
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ stacks_rabbitmq_management_port }}/rabbitmq/api/queues/%2F/dm.celery"
+    method: PUT
+    url_username: "{{ stacks_rabbitmq_user }}"
+    url_password: "{{ stacks_rabbitmq_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      durable: true
+      auto_delete: false
+      arguments: {}
+    status_code: [200, 201, 204]
+  changed_when: false
+  no_log: true
+
+- name: Declare the direct dm.celery exchange
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ stacks_rabbitmq_management_port }}/rabbitmq/api/exchanges/%2F/dm.celery"
+    method: PUT
+    url_username: "{{ stacks_rabbitmq_user }}"
+    url_password: "{{ stacks_rabbitmq_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      type: direct
+      durable: true
+      auto_delete: false
+      arguments: {}
+    status_code: [200, 201, 204]
+  changed_when: false
+  no_log: true
+
+- name: Bind the dm.celery queue to its direct exchange
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ stacks_rabbitmq_management_port }}/rabbitmq/api/bindings/%2F/e/dm.celery/q/dm.celery"
+    method: POST
+    url_username: "{{ stacks_rabbitmq_user }}"
+    url_password: "{{ stacks_rabbitmq_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      routing_key: "dm.celery"
+      arguments: {}
+    status_code: [200, 201, 204]
+  changed_when: false
+  no_log: true
+
 - name: Declare the durable dm.ingest.dlq dead-letter queue
   ansible.builtin.uri:
     url: "http://127.0.0.1:{{ stacks_rabbitmq_management_port }}/rabbitmq/api/queues/%2F/dm.ingest.dlq"

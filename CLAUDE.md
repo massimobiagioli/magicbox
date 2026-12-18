@@ -104,6 +104,7 @@ make test-container ARGS="--stacks registry,jenkins,kong"  # only these stacks (
   - [ADR-0022](.docs/adr/adr-0022.md) - Dkron for scheduled jobs between services
   - [ADR-0023](.docs/adr/adr-0023.md) - Single shared Git identity on GitHub; no per-agent accounts, no GitLab
   - [ADR-0024](.docs/adr/adr-0024.md) - RabbitMQ MQTT plugin as the Device Manager MQTT entry point
+  - [ADR-0025](.docs/adr/adr-0025.md) - Durable Celery task queue `dm.celery` in RabbitMQ
 
 ## Manuals
 
