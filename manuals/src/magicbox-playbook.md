@@ -111,7 +111,7 @@ Defined in `inventory/hosts.yml` (environment facts) or
 | `vault_portainer_admin_password` | required (vault) | At least 12 characters; in `vault.yml` only. |
 | `vault_postgresql_password`, `vault_rabbitmq_password`, `vault_grafana_admin_password` | required for the matching stack (vault) | At least 12 characters each. |
 | `vault_rabbitmq_mqtt_enroll_password`, `vault_rabbitmq_mqtt_test_device_password`, `vault_rabbitmq_mqtt_smoke_password`, `vault_rabbitmq_server_password`, `vault_rabbitmq_worker_password` | required for the `rabbitmq` stack (vault) | At least 12 characters each; MQTT/AMQP test users applied at every deploy. |
-| `vault_device_manager_grafana_reader_password`, `vault_device_manager_api_password` | Device Manager prerequisites (vault) | At least 12 characters each: Grafana read-only PostgreSQL reader password and app HTTP Basic operator password (set in Portainer environment, never in git). |
+| `vault_device_manager_grafana_reader_password`, `vault_device_manager_api_password` | Device Manager prerequisites (vault) | At least 12 characters each: Grafana read-only PostgreSQL reader password; the API key is kept for compatibility only (HTTP Basic was removed from the console, which is single-user on the LAN). |
 | `vault_openwebui_admin_password`, `vault_openwebui_secret_key` | required for the `ollama` stack (vault) | At least 12 characters each; Open WebUI admin password (first start only) and session signing key. |
 | `vault_jenkins_admin_password`, `vault_jenkins_github_token`, `vault_jenkins_portainer_token` | Jenkins stack (vault) | Admin password (12+ characters) required; tokens optional. |
 | `magicbox_apps` | `[]` (`inventory/group_vars/magicbox/apps.yml`) | Apps (ADR-0016, ADR-0017): `name` (Jenkins job, Portainer stack, container, URL path `/<name>`), `port` (host port on `127.0.0.1`, 18000-18999), `repo` (`https://github.com/<owner>/<repository>`), optional `check` (path appended to `/<name>` for the gateway readiness check, e.g. `/health`). Maintained by `tools/new_app.py`. |
@@ -443,6 +443,20 @@ subscribers (`dm-enroll`, `dm-test-device`) have configure/write/read only on
 the plugin-created queues matching `mqtt-subscription-.*` (RabbitMQ checks
 write when binding the subscription queue), while `dm-server` is publish-only. `dm-worker` is limited to `dm.ingest*` and `dm.commands` queues plus
 `amq.default` for publishing. The worker declares no topology.
+
+**Grafana Device Manager BI (namespace `device-manager`).** The observability
+role provisions the read-only PostgreSQL datasource `device-manager-postgres`
+(role `dm_grafana_ro`) and a dedicated dashboard provider for the
+`device-manager` folder (uid `device-manager`, path
+`/var/lib/grafana/dashboards/device-manager`). All Device Manager dashboards
+live only in that namespace: `dm-overview` (Global Overview: fleet, traffic,
+commands, errors), `dm-device` (Device BI with a `device` selector: state,
+traffic, commands, latency, errors), `dm-messages` (message volume, kinds,
+channels, topics, rejections), `dm-commands` (outcomes, success rate, latency,
+backlog, recent commands) and `dm-errors` (Errors & Health: rejected messages,
+error codes, DLQ, worker heartbeat, stale devices, failed commands). Dashboard
+files are copied from `roles/stacks/files/observability/dashboards/` on every
+deploy; edits made in the Grafana UI are not kept.
 
 **Verification.** All stack containers running, and healthy where a
 healthcheck exists (up to 15 minutes, to cover first image pulls).

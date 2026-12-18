@@ -38,8 +38,10 @@
     - { src: observability/device-manager-datasource.yaml, dest: grafana-datasources/device-manager.yaml }
     - { src: observability/device-manager-dashboards-provider.yaml, dest: grafana-dashboards-provider/device-manager.yaml }
     - { src: observability/dashboards/overview.json, dest: grafana-dashboards/overview.json }
+    - { src: observability/dashboards/device.json, dest: grafana-dashboards/device.json }
     - { src: observability/dashboards/messages.json, dest: grafana-dashboards/messages.json }
     - { src: observability/dashboards/commands.json, dest: grafana-dashboards/commands.json }
+    - { src: observability/dashboards/errors.json, dest: grafana-dashboards/errors.json }
   register: stacks_observability_device_manager
 
 - name: Give Grafana a copy of the MagicBox TLS certificate and key
