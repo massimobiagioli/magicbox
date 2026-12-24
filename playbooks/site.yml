@@ -68,3 +68,13 @@
       ansible.builtin.include_role:
         name: stacks
         tasks_from: apps
+
+# OpenBot self-hosted server (ADR-0026): systemd service, no inbound port;
+# sign in once on MagicBox with `sudo openbot login`.
+- name: Install the OpenBot server
+  hosts: magicbox
+  become: true
+  gather_facts: true
+  roles:
+    - role: openbot
+      tags: [openbot]

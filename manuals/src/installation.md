@@ -324,6 +324,20 @@ controller$ curl -u admin -H 'Content-Type: application/json' https://magicbox.l
 
 Rotate the password: `make vault-edit`, `make deploy`, update the clients.
 
+### 4.7 OpenBot server
+
+Installed by `make deploy` (role `openbot`, ADR-0026); no port on MagicBox.
+
+```text
+magicbox$ sudo openbot login            # email, then the code from the email
+magicbox$ sudo openbot mobile-connect   # optional: QR code for the phone app
+magicbox$ openbot status
+```
+
+- [ ] `openbot status` shows `Account: <email>` and the server `online`.
+- [ ] `https://openbot.run/app` (same account) lists the server.
+- [ ] Update now: `magicbox$ sudo openbot update`; logs: `openbot logs -f`.
+
 ## 5. Verification
 
 ```text
@@ -362,6 +376,7 @@ Services (from the LAN):
 | Docker registry | `https://magicbox.local:5000/v2/` (`docker login magicbox.local:5000`) | `https://magicbox.local/registry/` (UI) | `magicbox` / `vault_registry_password` |
 | Dkron (scheduler UI and API) | - (loopback `127.0.0.1:8090`) | `https://magicbox.local/dkron/` (UI), `/dkron/v1/` (API) | `admin` / `vault_dkron_password` |
 | Tester App (4.3) | - | `https://magicbox.local/tester-app` | none |
+| OpenBot (4.7) | - (no port; `https://openbot.run/app`) | - | OpenBot account (`sudo openbot login`) |
 
 - [ ] Grafana > Explore > Loki: `{container="postgresql"}` shows logs.
 

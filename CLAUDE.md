@@ -59,10 +59,10 @@ make test-container ARGS="--stacks registry,jenkins,kong"  # only these stacks (
 
 ## Layout
 
-- `playbooks/site.yml` - the whole installation (`make deploy`): host + Portainer roles, controller verification, every stack (RabbitMQ, PostgreSQL, Ollama + Open WebUI, Grafana/Loki/Alloy, RustFS, Docker registry, Dkron, Jenkins, Kong), apps registry -> Jenkins jobs (Job DSL), `/opt/magicbox/apps/apps.json`
+- `playbooks/site.yml` - the whole installation (`make deploy`): host + Portainer roles, controller verification, every stack (RabbitMQ, PostgreSQL, Ollama + Open WebUI, Grafana/Loki/Alloy, RustFS, Docker registry, Dkron, Jenkins, Kong), apps registry -> Jenkins jobs (Job DSL), `/opt/magicbox/apps/apps.json`, OpenBot server
 - `playbooks/status.yml` - read-only stack status (images, containers)
 - `playbooks/update.yml` - OS package update (apt update + upgrade), optional reboot
-- `roles/` - `preflight`, `mdns`, `firewall`, `docker`, `portainer`, `portainer_init`, `stacks`, `os_update`
+- `roles/` - `preflight`, `mdns`, `firewall`, `docker`, `portainer`, `portainer_init`, `stacks`, `openbot`, `os_update`
 - `inventory/` - `hosts.example.yml`, `vault.example.yml`, `apps.example.yml`, `group_vars/magicbox/main.yml`;
   git-ignored: `hosts.yml`, `group_vars/magicbox/vault.yml`, `group_vars/magicbox/apps.yml` (apps registry)
 - `tests/container/` - Dockerfile and inventory for the container test
@@ -105,6 +105,7 @@ make test-container ARGS="--stacks registry,jenkins,kong"  # only these stacks (
   - [ADR-0023](.docs/adr/adr-0023.md) - Single shared Git identity on GitHub; no per-agent accounts, no GitLab
   - [ADR-0024](.docs/adr/adr-0024.md) - RabbitMQ MQTT plugin as the Device Manager MQTT entry point
   - [ADR-0025](.docs/adr/adr-0025.md) - Durable Celery task queue `dm.celery` in RabbitMQ
+  - [ADR-0026](.docs/adr/adr-0026.md) - OpenBot self-hosted server, installed by the vendor setup
 
 ## Manuals
 
@@ -123,4 +124,4 @@ produces deterministic PDFs.
 - [tools/check_secrets.py](tools/check_secrets.py) - vault file encrypted; no plaintext `vault_*` values or private keys tracked
 - [tools/idempotency_check.py](tools/idempotency_check.py) - runs `ansible-playbook` twice, fails if the second run changes anything
 - [tools/new_app.py](tools/new_app.py) - new app from the template: rename, `uv lock`, first commit, apps registry entry (first free port), optional private GitHub repo (`--create-repo`)
-- [tools/container_test.py](tools/container_test.py) - disposable systemd container: `playbooks/site.yml` converge + idempotency check (host only by default; `--stacks all` the whole deployment, `--stacks a,b` a subset of stacks)
+- [tools/container_test.py](tools/container_test.py) - disposable systemd container: `playbooks/site.yml` converge + idempotency check (host only by default, OpenBot always skipped; `--stacks all` the whole deployment, `--stacks a,b` a subset of stacks)

@@ -32,3 +32,4 @@ Consequences, then list it here and in [CLAUDE.md](../../CLAUDE.md).
 | [ADR-0023](adr-0023.md) | Single shared Git identity on GitHub; no per-agent accounts, no self-hosted GitLab | Accepted |
 | [ADR-0024](adr-0024.md) | RabbitMQ MQTT plugin as the Device Manager MQTT entry point | Accepted |
 | [ADR-0025](adr-0025.md) | Durable Celery task queue `dm.celery` in RabbitMQ | Accepted |
+| [ADR-0026](adr-0026.md) | OpenBot self-hosted server, installed by the vendor setup | Accepted |

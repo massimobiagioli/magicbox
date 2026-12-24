@@ -1,0 +1,10 @@
+# Talisman false positives: public SHA-256 checksums of the OpenBot release
+# (roles/openbot/defaults) and documentation text about sudo/keyring.
+fileignoreconfig:
+  - filename: roles/openbot/defaults/main.yml
+    checksum: f6c0679fa44c6656eab9d1e73483aefe8064eb8c3fa234703c35ffe10d86de5d
+  - filename: manuals/src/magicbox-playbook.md
+    checksum: 53b20861a5fcf76de575d67a6ad581412f5a232a7dd49e3ed093013240b00676
+  - filename: .docs/adr/adr-0026.md
+    checksum: 6b7c2bf53e78cfa3281e546fec67c9af4abe54595a4852affd2889e945b5493c
+version: "1.0"

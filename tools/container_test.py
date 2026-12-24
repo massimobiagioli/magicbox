@@ -10,7 +10,8 @@ tools/idempotency_check.py (confirming destructive steps, which only affect
 the container), and removes the container unless --keep is given.
 
 Without --stacks only the host and Portainer are converged (tags `stacks` and
-`apps` skipped). `--stacks all` runs the whole deployment, as `make deploy`
+`apps` skipped). The `openbot` tag is always skipped: the OpenBot server is
+installed by its vendor setup and needs an interactive sign-in (ADR-0026). `--stacks all` runs the whole deployment, as `make deploy`
 does (pulls about 6 GB of images and builds the Jenkins images);
 `--stacks jenkins,kong` deploys only those stacks (stacks_enabled override;
 the app jobs need `jenkins`).
@@ -50,12 +51,12 @@ def main() -> None:
     # controller-verify is always skipped: the controller cannot resolve the
     # container's mDNS name.
     if stacks is None:
-        selection = ["--skip-tags", "controller-verify,stacks,apps"]
+        selection = ["--skip-tags", "controller-verify,openbot,stacks,apps"]
     elif stacks == "all":
-        selection = ["--skip-tags", "controller-verify"]
+        selection = ["--skip-tags", "controller-verify,openbot"]
     else:
         names = [name.strip() for name in stacks.split(",") if name.strip()]
-        selection = ["--skip-tags", "controller-verify", "-e", json.dumps({"stacks_enabled": names})]
+        selection = ["--skip-tags", "controller-verify,openbot", "-e", json.dumps({"stacks_enabled": names})]
     sh("docker", "build", "-q", "-t", IMAGE, str(ROOT / "tests/container"))
     sh("docker", "rm", "-f", NAME, check=False)
     sh("docker", "volume", "rm", "-f", f"{NAME}-docker", f"{NAME}-containerd", check=False)

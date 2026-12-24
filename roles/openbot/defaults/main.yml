@@ -1,0 +1,43 @@
+---
+# OpenBot self-hosted server (ADR-0026): the OpenBot desktop app run headless
+# by systemd (openbot.service) under its own service user, signed in to an
+# OpenBot account and used from https://openbot.run/app or the phone app.
+# Installed from the pinned release below by the vendor's own setup script
+# (resources/hosting/openbot-server-setup); no inbound port is opened.
+
+# Release installed on a host where OpenBot is missing. Later releases are
+# installed by OpenBot's own update timer (openbot_auto_update) or by
+# `sudo openbot update`; the role never downgrades an installed server.
+openbot_version: "0.95.0"
+
+# SHA-256 of OpenBot-<version>-<arch>.AppImage, from SHA256SUMS-linux.txt and
+# SHA256SUMS-linux-arm64.txt of the release. Update together with
+# openbot_version.
+openbot_appimage_sha256:
+  x86_64: c610bc65b9407c22a7232d24fa59ac37bb8cf5d85322556143846be58b91accf
+  arm64: 3a351a4c8bfc9d407d00632ac7d73fe07cbdd79d6599e3d42aad8c2f9464c356
+
+# GitHub releases the AppImage is downloaded from.
+openbot_releases_url: https://github.com/openbot-hub/openbot/releases
+
+# System user that runs OpenBot and its agents (home /var/lib/<user>). Created
+# by the vendor setup; cannot change after the first install.
+openbot_service_user: openbot
+
+# Virtual display read by computer use, WIDTHxHEIGHT (640x480 to 2576x2576).
+# Empty: the vendor default (1280x800). Applied only at the first install.
+openbot_display_size: ""
+
+# Keep OpenBot's hourly update timer (openbot-update.timer) enabled: it stages
+# and installs new releases by itself. false stops and disables it; then
+# update with `sudo openbot update`.
+openbot_auto_update: true
+
+# Directory for the repositories the agents work on, owned by the service
+# user (mode 0750). Empty: not managed.
+openbot_projects_dir: /opt/github-projects
+
+# Passwordless root sudo for the service user (/etc/sudoers.d/openbot). The
+# vendor setup gives it no sudo. true lets every OpenBot agent run any command
+# as root on MagicBox (ADR-0026); false removes the rule.
+openbot_passwordless_sudo: false

@@ -33,6 +33,7 @@ idempotent (ADR-0021). Its plays, in order:
    app routes).
 4. *Register the apps in Jenkins*: `tasks/apps.yml`, i.e. `tasks/apps_jenkins.yml`
    (when `jenkins` is enabled) and the report `tasks/apps_report.yml`.
+5. *Install the OpenBot server*: role `openbot` (ADR-0026).
 
 `playbooks/update.yml` has one play, *Update MagicBox packages*, that runs the
 `os_update` role. It needs the vault password only for `vault_become_password`.
@@ -48,6 +49,7 @@ idempotent (ADR-0021). Its plays, in order:
 | Routine deployment (also after a new app, vault change or certificate renewal) | `make deploy` |
 | Only one area | `make deploy EXTRA="--tags docker"` |
 | Only the stacks and apps | `make deploy EXTRA="--tags stacks,apps"` |
+| Only OpenBot | `make deploy EXTRA="--tags openbot"` |
 | Selected stacks only | `uv run ansible-playbook playbooks/site.yml --ask-vault-pass --tags stacks -e '{"stacks_enabled": ["postgresql"]}'` |
 | Dry run with diff | `uv run ansible-playbook playbooks/site.yml --ask-vault-pass --check --diff` |
 | Verification only (host, Portainer, stacks) | `make deploy EXTRA="--tags verify"` |
@@ -78,6 +80,7 @@ fresh host because the packages they verify are not installed yet.
 | `portainer-init` | Only the `portainer_init` role (site environment) |
 | `stacks` | The `stacks` role (every stack in `stacks_enabled`, Kong app routes included) |
 | `apps` | The apps play: `apps.json`, Jenkins app jobs, report (needs the `jenkins` and `kong` stacks deployed) |
+| `openbot` | The `openbot` role (OpenBot server); always skipped by the container test |
 | `status` | The read-only status report (in `playbooks/status.yml`) |
 | `update` | The `os_update` role (in `playbooks/update.yml`) |
 | `tls` | Only TLS provisioning inside `portainer` (certificate renewal, CA fetch) |
@@ -613,7 +616,47 @@ when anything is not OK.
   pipeline may deploy. LAN clients must trust the MagicBox CA for
   `magicbox.local:5000`. Deleting `registry_data` deletes every image.
 
-## 12. Role `os_update` (playbooks/update.yml)
+## 12. Role `openbot`
+
+**Purpose.** The OpenBot self-hosted server (ADR-0026): the OpenBot app run
+headless by systemd as the user `openbot_service_user`, signed in to an
+OpenBot account, used from `https://openbot.run/app`, the desktop or the phone
+app. No inbound port, no Kong route.
+
+**Tasks.** If `/opt/OpenBot/app/openbot` is missing: download
+`OpenBot-<openbot_version>-<arch>.AppImage` (SHA-256 checked), extract it, run
+the release's `resources/hosting/openbot-server-setup` (service user, apt
+packages, units, AppArmor profile, `/usr/local/bin/openbot`, start). Always:
+`openbot.service` enabled and running, `openbot-update.timer` per
+`openbot_auto_update`, `openbot_projects_dir`, `/etc/sudoers.d/openbot` per
+`openbot_passwordless_sudo`. Verify (`verify`): service active, `openbot
+status` printed.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `openbot_version` | `0.95.0` | Release of the first install; later releases come from the vendor updater. Never downgrades. |
+| `openbot_appimage_sha256` | per arch (`x86_64`, `arm64`) | SHA-256 of the AppImage (`SHA256SUMS-linux*.txt`); update with `openbot_version`. |
+| `openbot_releases_url` | `https://github.com/openbot-hub/openbot/releases` | Download base URL. |
+| `openbot_service_user` | `openbot` | System user of OpenBot and its agents (home `/var/lib/<user>`); fixed after the first install. |
+| `openbot_display_size` | `""` (vendor 1280x800) | Virtual display `WIDTHxHEIGHT` for computer use; first install only. |
+| `openbot_auto_update` | `true` | Hourly vendor update timer on; `false` stops it (then `sudo openbot update`). |
+| `openbot_projects_dir` | `/opt/github-projects` | Agents' repositories, owner the service user, 0750; `""` not managed. |
+| `openbot_passwordless_sudo` | `false` | `true` writes `/etc/sudoers.d/openbot` (NOPASSWD ALL); `false` removes it. |
+
+Manual (interactive): `sudo openbot login` (email code), `sudo openbot
+mobile-connect` (phone QR). Other commands: `openbot status`, `openbot logs
+[-f]`, `sudo openbot update|restart|uninstall`.
+
+**Risks.**
+
+- The vendor updater runs each new release's scripts as root; `openbot_version`
+  pins only the first install.
+- `openbot_passwordless_sudo: true` gives every agent root on MagicBox
+  (Docker, stacks, CA and Portainer secrets).
+- UID 999 (`openbot`) is also the PostgreSQL and RabbitMQ container UID: their
+  processes and volume files show as `openbot` on the host.
+
+## 13. Role `os_update` (playbooks/update.yml)
 
 **Purpose.** Keep the OS current: `apt update`, `apt upgrade` and
 `apt autoremove`. Docker CE updates stay within `docker_major_version` (apt
@@ -638,12 +681,12 @@ after the update (and after the reboot, if any). Before the first
   reports a pending reboot.
 - `full` may remove packages; review `apt list --upgradable` on MagicBox first.
 
-## 13. Testing the recipes
+## 14. Testing the recipes
 
 | Check | Command | Proves |
 |-------|---------|--------|
 | Local checks | `make check` | Playbooks parse with the example inventory; yamllint + ansible-lint `production` profile; no plaintext vault values or private keys tracked; manuals rebuilt; links, ADR registry, this reference covers all roles/variables/tags |
-| Container | `make test-container` | Host and Portainer converge and `changed=0` second run of `site.yml` in an Ubuntu 24.04 systemd container (arm64 or amd64 per workstation); tags `stacks`, `apps` skipped |
+| Container | `make test-container` | Host and Portainer converge and `changed=0` second run of `site.yml` in an Ubuntu 24.04 systemd container (arm64 or amd64 per workstation); tags `stacks`, `apps`, `openbot` skipped |
 | Container, everything | `make test-container ARGS="--stacks all"` | The whole `make deploy` twice: every stack, app jobs, `changed=0` |
 | Container, some stacks | `make test-container ARGS="--stacks registry,jenkins,kong"` | `site.yml` twice with `stacks_enabled` limited to the list |
 | Host | `make deploy` (twice: `changed=0`), `idempotency_check.py`, `--tags verify` | Real behaviour on MagicBox |
@@ -653,7 +696,7 @@ The container test overrides `magicbox_expected_architecture`,
 `preflight_manage_hostname: false`; it cannot prove LAN mDNS or reachability
 from other machines.
 
-## 14. Changing the recipes
+## 15. Changing the recipes
 
 1. Edit the role; keep variables prefixed and documented in
    `defaults/main.yml`.

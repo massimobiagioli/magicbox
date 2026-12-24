@@ -3,8 +3,8 @@
 Ansible setup for a GMKtec Intel Mini PC: Docker and Portainer CE, served on
 the LAN at **https://magicbox.local:9443/**, plus stacks: RabbitMQ,
 PostgreSQL, Ollama + Open WebUI, Grafana + Loki + Alloy, RustFS (S3 object
-storage), a Docker registry, Dkron (scheduled jobs), Jenkins (CI/CD) and a Kong API gateway at
-**https://magicbox.local/**. One idempotent command installs everything.
+storage), a Docker registry, Dkron (scheduled jobs), Jenkins (CI/CD), a Kong API gateway at
+**https://magicbox.local/** and an OpenBot self-hosted server. One idempotent command installs everything.
 
 ## Quick start
 
@@ -38,6 +38,7 @@ Apps come from the apps registry `inventory/group_vars/magicbox/apps.yml`
 | RabbitMQ AMQP | - | `amqp://magicbox.local:5672` | as RabbitMQ UI |
 | RabbitMQ MQTT (TLS) | - | `mqtts://magicbox.local:8883` | `dm-enroll` / `dm-test-device` / `dm-smoke` (`vault_rabbitmq_mqtt_*_password`) |
 | PostgreSQL | - | `magicbox.local:5432`, database `magicbox` | `magicbox` / `vault_postgresql_password` |
+| OpenBot server | - (no port on MagicBox) | `https://openbot.run/app`, desktop or phone app | OpenBot account (`sudo openbot login` on MagicBox) |
 
 `https://magicbox.local/` redirects to Portainer. Example:
 `curl -H "apikey: <key>" https://magicbox.local/ollama/api/tags`.

@@ -20,7 +20,8 @@ In scope:
   (`portainer_init` role).
 - Portainer stacks: RabbitMQ, PostgreSQL, Ollama + Open WebUI, Grafana +
   Loki + Alloy, and, by their ADRs, Jenkins, Kong, RustFS, a Docker
-  registry and Dkron (`stacks` role). Everything is installed by one idempotent
+  registry and Dkron (`stacks` role).
+- OpenBot self-hosted server on the host (`openbot` role, ADR-0026). Everything is installed by one idempotent
   `make deploy` (`playbooks/site.yml`, ADR-0021).
 - Controller tooling (uv, `.venv`, Ansible), project tools, tests,
   documentation, ADRs and PDF manuals.

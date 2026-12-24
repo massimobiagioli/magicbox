@@ -1,0 +1,144 @@
+---
+- name: Map the CPU architecture to the OpenBot release
+  ansible.builtin.set_fact:
+    openbot_arch: "{{ {'x86_64': 'x86_64', 'aarch64': 'arm64'}[ansible_facts.architecture] | default('') }}"
+
+- name: Assert an OpenBot release exists for this host
+  ansible.builtin.assert:
+    that:
+      - openbot_arch | length > 0
+      - openbot_arch in openbot_appimage_sha256
+      - openbot_version is match('^[0-9]+\.[0-9]+\.[0-9]+$')
+      - openbot_service_user is match('^[a-z_][a-z0-9_-]*$') and openbot_service_user != 'root'
+      - openbot_display_size == '' or openbot_display_size is match('^[1-9][0-9]{2,3}x[1-9][0-9]{2,3}$')
+    fail_msg: >-
+      OpenBot: no release for {{ ansible_facts.architecture }}, or an invalid
+      openbot_version, openbot_service_user or openbot_display_size.
+    quiet: true
+
+- name: Check whether OpenBot is installed
+  ansible.builtin.stat:
+    path: /opt/OpenBot/app/openbot
+  register: openbot_installed
+
+- name: Install OpenBot with the vendor setup, release {{ openbot_version }}
+  when: not openbot_installed.stat.exists and not ansible_check_mode
+  block:
+    - name: Install the download and checksum tools
+      ansible.builtin.apt:
+        name: [ca-certificates, curl, openssl]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Create a work directory for the release
+      ansible.builtin.tempfile:
+        state: directory
+        path: /var/tmp
+        prefix: openbot-install.
+      register: openbot_work
+
+    - name: Download the OpenBot AppImage (pinned checksum)
+      ansible.builtin.get_url:
+        url: "{{ openbot_releases_url }}/download/v{{ openbot_version }}/OpenBot-{{ openbot_version }}-{{ openbot_arch }}.AppImage"
+        dest: "{{ openbot_work.path }}/OpenBot.AppImage"
+        checksum: "sha256:{{ openbot_appimage_sha256[openbot_arch] }}"
+        mode: "0700"
+        timeout: 120
+
+    - name: Extract the AppImage
+      ansible.builtin.command:
+        argv: ["./OpenBot.AppImage", "--appimage-extract"]
+        chdir: "{{ openbot_work.path }}"
+        creates: "{{ openbot_work.path }}/squashfs-root/resources/hosting/openbot-server-setup"
+
+    - name: Run the vendor server setup (service user, packages, units, start)
+      ansible.builtin.command:
+        argv: >-
+          {{ ['bash', openbot_work.path ~ '/squashfs-root/resources/hosting/openbot-server-setup',
+              openbot_service_user, openbot_work.path ~ '/squashfs-root']
+             + ((openbot_display_size | length > 0) | ternary(['', openbot_display_size], [])) }}
+        creates: /opt/OpenBot/app/openbot
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+        LC_ALL: C
+  always:
+    - name: Remove the work directory
+      ansible.builtin.file:
+        path: "{{ openbot_work.path }}"
+        state: absent
+      when: openbot_work.path is defined
+
+- name: Enable and start OpenBot
+  ansible.builtin.systemd_service:
+    name: openbot.service
+    enabled: true
+    state: started
+  when: not ansible_check_mode or openbot_installed.stat.exists
+
+- name: Set the OpenBot update timer
+  ansible.builtin.systemd_service:
+    name: openbot-update.timer
+    enabled: "{{ openbot_auto_update | bool }}"
+    state: "{{ (openbot_auto_update | bool) | ternary('started', 'stopped') }}"
+  when: not ansible_check_mode or openbot_installed.stat.exists
+
+- name: Create the agents' projects directory
+  ansible.builtin.file:
+    path: "{{ openbot_projects_dir }}"
+    state: directory
+    owner: "{{ openbot_service_user }}"
+    group: "{{ openbot_service_user }}"
+    mode: "0750"
+  when:
+    - openbot_projects_dir | length > 0
+    - not ansible_check_mode or openbot_installed.stat.exists
+
+- name: Set passwordless sudo for the OpenBot service user
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/openbot
+    content: |
+      # Managed by Ansible (role: openbot, ADR-0026).
+      {{ openbot_service_user }} ALL=(ALL) NOPASSWD:ALL
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+  when: openbot_passwordless_sudo | bool
+
+- name: Remove passwordless sudo for the OpenBot service user
+  ansible.builtin.file:
+    path: /etc/sudoers.d/openbot
+    state: absent
+  when: not openbot_passwordless_sudo | bool
+
+- name: Verify the OpenBot service is active
+  ansible.builtin.command:
+    argv: [systemctl, is-active, openbot.service]
+  register: openbot_active
+  changed_when: false
+  retries: 6
+  delay: 10
+  until: openbot_active.rc == 0
+  when: not ansible_check_mode
+  tags: [verify]
+
+- name: Read the OpenBot status
+  ansible.builtin.command:
+    argv: [runuser, -u, "{{ openbot_service_user }}", --, /usr/local/bin/openbot, status]
+  register: openbot_status
+  changed_when: false
+  retries: 6
+  delay: 10
+  until: openbot_status.rc == 0
+  when: not ansible_check_mode
+  tags: [verify]
+
+- name: Report the OpenBot status
+  ansible.builtin.debug:
+    msg: >-
+      {{ openbot_status.stdout_lines }}
+      {{ ('Account: signed out' in openbot_status.stdout)
+         | ternary('Sign in on MagicBox with: sudo openbot login', '') }}
+  when: not ansible_check_mode
+  tags: [verify]

@@ -105,6 +105,19 @@ Hub on 2026-11-04.
 |-----------|-------|------|-----------|
 | Dkron (one server node) | `dkron/dkron:4.2.1` | `127.0.0.1:8090` (host networking), through Kong at `/dkron/` with basic-auth | Cron for the services with UI, API, history; HTTP, shell, RabbitMQ executors |
 
+## OpenBot server (host, not a stack)
+
+Role `openbot` (ADR-0026). Release checked on GitHub on 2026-12-24.
+
+| Component | Version | Port | Rationale |
+|-----------|---------|------|-----------|
+| OpenBot self-hosted server | `0.95.0` first install (`openbot_version`, SHA-256 pinned); then the vendor updater | none (outbound only; control socket `/run/openbot/control.sock`) | Coding and computer-use agents on MagicBox, used from `https://openbot.run/app` |
+
+Paths: `/opt/OpenBot/` (app, hosted scripts), `/usr/local/bin/openbot`,
+`/var/lib/openbot/` (service user data), `/etc/systemd/system/openbot*`,
+`/etc/apparmor.d/openbot-hosted`, `/opt/github-projects/`,
+`/etc/sudoers.d/openbot` (when `openbot_passwordless_sudo`).
+
 ## Apps (inventory/group_vars/magicbox/apps.yml, git-ignored)
 
 Deployed by their own Jenkins pipelines (jobs created by `make deploy` with
